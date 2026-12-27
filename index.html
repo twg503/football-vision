@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>축구 시야 훈련</title>
-<meta name="claude:search" content="축구 볼터치를 하면서 고개를 들어 보는 시야(스캐닝) 훈련 도구. 휴대폰을 세워 두면 기본형은 상대가 달려드는 쪽(왼쪽, 오른쪽, 앞쪽, 뒤쪽)을 큰 글자로 보여 주고, 타이밍은 마주 선 수비수가 무작위 순간에 한쪽 발을 뻗으면 그 발 바깥쪽으로 팬텀 드리블하는 훈련이다. 짙은 초록 바탕의 휴대폰용 화면.">
+<meta name="claude:search" content="축구 볼터치를 하면서 고개를 들어 보는 시야(스캐닝) 훈련 도구. 휴대폰을 세워 두면 기본형은 상대가 달려드는 쪽(왼쪽, 오른쪽, 앞쪽, 뒤쪽)을 큰 글자로 보여 주고, 타이밍은 마주 선 수비수가 무작위 순간에 한쪽 발을 뻗으면 그 발 바깥쪽으로 팬텀 드리블하는 훈련이다. 뒤 보기는 소리가 나면 어깨 너머로 뒤에 둔 화면의 붙었다/비었다를 확인하고, 속도는 천천히/빠르게/멈춰에 맞춰 드리블하며, 박자는 점점 빨라지는 박자에 맞춰 양발로 공 위를 번갈아 터치한다. 짙은 초록 바탕의 휴대폰용 화면.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#123f2f">
 <style>
@@ -29,7 +29,6 @@ p{margin:0}.soft{color:var(--soft);font-size:15px}
 #meaning{font-size:20px;font-weight:700;margin-top:10px;min-height:31px}
 fieldset{border:0;margin:0 0 24px;padding:0}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .opts label{position:relative;display:grid;place-content:center;text-align:center;min-height:52px;padding:6px;border:1px solid var(--line);border-radius:12px;font-weight:600;line-height:1.3;cursor:pointer}
 .opts small{font-size:13px;font-weight:400}
 .opts input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
@@ -64,7 +63,7 @@ ol{margin:0;padding-left:22px;color:var(--soft);font-size:15px}li{margin-bottom:
       <p id="meaning"></p>
     </div>
     <form id="form">
-      <fieldset><legend>훈련 종류</legend><div class="opts two" data-radio="level"></div></fieldset>
+      <fieldset><legend>훈련 종류</legend><div class="opts" data-radio="level"></div></fieldset>
       <fieldset data-level="basic"><legend>바뀌는 간격</legend><div class="opts" data-radio="sec"></div></fieldset>
       <fieldset data-level="timing"><legend>난이도</legend><div class="opts" data-radio="duel"></div></fieldset>
       <fieldset><legend>한 세트 시간</legend><div class="opts" data-radio="work"></div></fieldset>
@@ -75,8 +74,9 @@ ol{margin:0;padding-left:22px;color:var(--soft);font-size:15px}li{margin-bottom:
       <dl id="legend"></dl>
       <h2>준비</h2>
       <ol>
-        <li>휴대폰을 공이 맞지 않게 2~3m 앞, 눈높이에 가깝게 세웁니다.</li>
+        <li id="place"></li>
         <li id="between"></li>
+        <li id="volume">휴대폰 음량을 올리고 무음 모드를 끕니다. 소리가 신호입니다.</li>
         <li>화면이 중간에 꺼지면 휴대폰의 자동 잠금 시간을 늘려 주세요.</li>
       </ol>
     </div>
@@ -96,7 +96,15 @@ ol{margin:0;padding-left:22px;color:var(--soft);font-size:15px}li{margin-bottom:
 // 화면을 건드리지 않는 계산부. tests/football-vision.test.mjs 가 이 부분을 검사한다.
 // 신호: 상대가 달려드는 쪽. tip 은 대응 예시.
 const PRESS=[{short:'왼쪽',act:'왼쪽에서 달려든다',tip:'오른쪽으로 빠지기',bg:'#d3202c',ink:'#fff'},{short:'오른쪽',act:'오른쪽에서 달려든다',tip:'왼쪽으로 빠지기',bg:'#0b57c9',ink:'#fff'},{short:'앞쪽',act:'앞에서 달려든다',tip:'공을 뒤로 끌기',bg:'#ffd60a',ink:'#111'},{short:'뒤쪽',act:'뒤에서 달려든다',tip:'몸으로 가리고 앞으로',bg:'#0a7d3c',ink:'#fff'}];
-const LEVELS={basic:{name:'기본형',note:'상대가 오는 쪽만'},timing:{name:'타이밍',note:'팬텀 드리블'}},SECS=[2,3,4,5,6,8];
+const LEVELS={basic:{name:'기본형',note:'상대 방향'},timing:{name:'타이밍',note:'팬텀 드리블'},back:{name:'뒤 보기',note:'어깨 너머'},speed:{name:'속도',note:'드리블'},beat:{name:'박자',note:'발바닥 터치'}},SECS=[2,3,4,5,6,8];
+// tone: [주파수, 길이, 늦추기] 목록. 뒤 보기는 두 신호의 소리가 같아야 돌아봐야만 알 수 있다.
+const LOOK=[[1320,.25,0]];
+const BACKS=[{short:'붙었다',act:'상대가 등 뒤에 붙었다',tip:'몸으로 공 지키기',bg:'#d3202c',ink:'#fff',tone:LOOK},{short:'비었다',act:'등 뒤가 비었다',tip:'돌아서 나가기',bg:'#0a7d3c',ink:'#fff',tone:LOOK}];
+const SPEEDS=[{short:'천천히',act:'걷는 속도로 몰기',sound:'짧게 한 번',sec:[4,6],bg:'#ffd60a',ink:'#111',tone:[[620,.25,0]]},{short:'빠르게',act:'바로 속도 올리기',sound:'빠르게 세 번',sec:[2.5,4],bg:'#0a7d3c',ink:'#fff',tone:[[1150,.1,0],[1150,.1,.14],[1150,.1,.28]]},{short:'멈춰',act:'발바닥으로 공 세우기',sound:'길게 한 번',sec:[2,3],bg:'#d3202c',ink:'#fff',tone:[[400,1,0]]}];
+const FEET=[{short:'왼발',act:'왼발바닥으로 공 위를 톡',bg:'#0b57c9',ink:'#fff',tone:[[660,.09,0]]},{short:'오른발',act:'오른발바닥으로 공 위를 톡',bg:'#ffd60a',ink:'#111',tone:[[880,.09,0]]}];
+const CUES={basic:PRESS,back:BACKS,speed:SPEEDS,beat:FEET};
+// 뒤 보기: GAP 초 볼터치 → LOOK_SEC 초 신호. 마지막 신호 뒤에도 움직일 시간 ACT 초를 남긴다. 박자: 세트마다 1초 간격에서 0.6초까지 빨라진다.
+const GAP=[3.5,6],LOOK_SEC=2,ACT=2,BEAT=[1,.6];
 const WORKS=[30,60,90],SETS=[1,3,5],READY=5,REST=30;
 // 타이밍: 수비가 wait 초 사이에 무작위로 기다렸다가 poke 초 만에 발을 뻗는다. AFTER = 뻗기 시작해 자세를 되찾기까지.
 const DUELS={slow:{name:'느리게',wait:[2.5,4.5],poke:.6},normal:{name:'보통',wait:[1.5,3.5],poke:.4},fast:{name:'빠르게',wait:[.8,2.5],poke:.25}},AFTER=2,BACK=.4;
@@ -126,9 +134,9 @@ function pose(p,side,sway=0){
   const d=side==='left'?-1:1,mix=(a,b)=>a+(b-a)*p,leg=k=>{const on=k===d;return {hip:[50+k*6+sway+d*5*p,72],knee:[50+k*(on?mix(13,24):13)+sway*(1-p)/2,on?mix(92,96):92],foot:[50+k*(on?mix(13,31):13),on?mix(114,130):114],w:on?mix(9,13):9,p:on?p:0,k}};
   return {left:leg(-1),right:leg(1),hip:[50+sway+d*5*p,72],neck:[50+sway*1.3+d*2*p,38+2*p],head:[50+sway*1.4+d*3*p,24+2*p]};
 }
-function nextCue(prev,rng){
-  // 방향은 바로 앞 신호와 반드시 달라진다.
-  const l=PRESS.filter(x=>x!==prev);return l[Math.floor(rng()*l.length)];
+function nextCue(prev,rng,list=PRESS){
+  // 바로 앞 신호와 반드시 달라진다.
+  const l=list.filter(x=>x!==prev);return l[Math.floor(rng()*l.length)];
 }
 function buildTimeline(c,rng=Math.random){
   const segments=[{kind:'ready',start:0,end:READY,set:1}];let t=READY,prev=null;const sides=[];
@@ -141,6 +149,29 @@ function buildTimeline(c,rng=Math.random){
         sides.push(side);segments.push({kind:'duel',start:t,at,end:at+AFTER,set,side});t=at+AFTER;
       }
       if(end>t){segments.push({kind:'idle',start:t,end,set});t=end}
+    }
+    else if(c.level==='back'){
+      while(end-t>=GAP[0]+LOOK_SEC+ACT){
+        const at=t+GAP[0]+rng()*(Math.min(GAP[1],end-t-LOOK_SEC-ACT)-GAP[0]),side=nextSide(sides,rng);
+        sides.push(side);segments.push({kind:'touch',start:t,end:at,set},{kind:'cue',start:at,end:at+LOOK_SEC,set,cue:BACKS[side==='left'?0:1]});t=at+LOOK_SEC;
+      }
+      segments.push({kind:'touch',start:t,end,set});
+    }
+    else if(c.level==='speed'){
+      prev=null;
+      while(t<end){
+        // 세트는 늘 천천히로 시작한다. 2초도 안 남으면 지금 신호를 끝까지 늘린다.
+        prev=prev?nextCue(prev,rng,SPEEDS):SPEEDS[0];
+        const [lo,hi]=prev.sec;let d=lo+rng()*(hi-lo);if(end-t-d<2)d=end-t;
+        segments.push({kind:'cue',start:t,end:t+d,set,cue:prev});t+=d;
+      }
+    }
+    else if(c.level==='beat'){
+      const from=t;
+      for(let i=0;t<end;i++){
+        let d=BEAT[0]+(BEAT[1]-BEAT[0])*(t-from)/c.work;if(end-t-d<BEAT[1]/2)d=end-t;
+        segments.push({kind:'beat',start:t,end:t+d,set,cue:FEET[i%2]});t+=d;
+      }
     }
     // 기본형: 고른 초마다 바뀌고, 세트의 마지막 신호만 남은 시간만큼 짧을 수 있다.
     else while(t<end){const d=Math.min(c.sec,end-t);prev=nextCue(prev,rng);segments.push({kind:'cue',start:t,end:t+d,set,cue:prev});t+=d}
@@ -169,18 +200,23 @@ radios('work',WORKS.map(v=>[v,v+'초']));radios('sets',SETS.map(v=>[v,v+'세트'
 
 for(const k of ['level','duel','sec','work','sets'])$(k+'-'+cfg[k]).checked=true;
 const clock=s=>{s=Math.ceil(s);return s<60?s+'초':Math.floor(s/60)+'분'+(s%60?' '+s%60+'초':'')};
+const HELP={
+  basic:{intro:'볼터치를 계속하면서 고개를 들어 신호를 읽고 반응하세요. 신호는 소리 없이 바뀝니다.',between:'신호 사이에는 제자리에서 양발 안쪽으로 공을 번갈아 터치합니다.'},
+  timing:{intro:'수비가 발을 뻗는 순간, 그 발 바깥쪽으로 팬텀 드리블해서 지나가세요. 언제 어느 발이 나올지는 무작위입니다.',between:'발이 나오기 전에는 제자리에서 양발 안쪽으로 공을 짧게 번갈아 터치하고, 지나간 뒤에는 가운데로 돌아옵니다.'},
+  back:{loud:true,intro:'휴대폰을 등지고 볼터치를 하다가, 삑 소리가 나면 어깨 너머로 화면을 보고 움직이세요. 신호는 2초 동안 나옵니다.',place:'휴대폰을 공이 맞지 않게 내 뒤 2~3m, 눈높이에 가깝게 세웁니다.',between:'소리가 나기 전에는 제자리에서 볼터치를 하고, 움직인 뒤에는 다시 휴대폰을 등지고 섭니다.'},
+  speed:{loud:true,intro:'드리블하다가 신호가 나오면 바로 속도를 바꾸세요. 신호마다 소리가 달라서 화면을 계속 보지 않아도 됩니다.',place:'5~10m를 오갈 수 있는 곳에서, 공이 맞지 않게 길 옆에 휴대폰을 세웁니다.',between:'끝까지 가면 돌아서 계속 드리블합니다.'},
+  beat:{loud:true,intro:'박자에 맞춰 왼발과 오른발 발바닥으로 공 위를 번갈아 톡 건드리세요. 세트마다 천천히 시작해서 조금씩 빨라집니다.',between:'공은 제자리에 두고 밟지 않습니다. 박자를 놓치면 멈췄다가 다음 왼발부터 다시 합니다.'}
+};
 function refresh(){
   const raw={};
   for(const k of ['level','duel','sec','work','sets']){const v=document.querySelector(`[name=${k}]:checked`).value;raw[k]=k==='work'||k==='sets'||k==='sec'?+v:v}
   for(const el of document.querySelectorAll('[data-level]'))el.hidden=el.dataset.level!==raw.level;
   cfg=cleanConfig(raw);store.set(cfg);
   $('summary').textContent=`총 ${clock(cfg.sets*cfg.work+(cfg.sets-1)*cfg.rest)}${cfg.sets>1?' (휴식 포함)':''}`;
-  const duel=cfg.level==='timing';
-  $('intro').textContent=duel?'수비가 발을 뻗는 순간, 그 발 바깥쪽으로 팬텀 드리블해서 지나가세요. 언제 어느 발이 나올지는 무작위입니다.':'볼터치를 계속하면서 고개를 들어 신호를 읽고 반응하세요. 신호는 소리 없이 바뀝니다.';
-  $('between').textContent=duel?'발이 나오기 전에는 제자리에서 양발 안쪽으로 공을 짧게 번갈아 터치하고, 지나간 뒤에는 가운데로 돌아옵니다.':'신호 사이에는 제자리에서 양발 안쪽으로 공을 번갈아 터치합니다.';
-  const rows=[];
-  if(duel)rows.push(['화면 오른쪽 발','오른쪽으로 지나가기: 왼발 안쪽으로 밀고, 오른발 안쪽으로 바로 받기'],['화면 왼쪽 발','왼쪽으로 지나가기: 오른발 안쪽으로 밀고, 왼발 안쪽으로 바로 받기']);
-  else for(const p of PRESS)rows.push([`<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="18" fill="${p.bg}" stroke="#fff" stroke-width="5"/></svg>${p.short}`,`${p.act} → ${p.tip}`]);
+  const h=HELP[cfg.level];
+  $('intro').textContent=h.intro;$('place').textContent=h.place||'휴대폰을 공이 맞지 않게 2~3m 앞, 눈높이에 가깝게 세웁니다.';$('between').textContent=h.between;$('volume').hidden=!h.loud;
+  const rows=cfg.level==='timing'?[['화면 오른쪽 발','오른쪽으로 지나가기: 왼발 안쪽으로 밀고, 오른발 안쪽으로 바로 받기'],['화면 왼쪽 발','왼쪽으로 지나가기: 오른발 안쪽으로 밀고, 왼발 안쪽으로 바로 받기']]
+    :CUES[cfg.level].map(p=>[`<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="18" fill="${p.bg}" stroke="#fff" stroke-width="5"/></svg>${p.short}`,p.tip?`${p.act} → ${p.tip}`:p.sound?`${p.act} (소리 ${p.sound})`:p.act]);
   $('legend').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
   sample=null;preview();
 }
@@ -212,16 +248,20 @@ function preview(){
     if(!$('preview').querySelector('.duel'))$('preview').innerHTML=`<div class="face duel" style="background:${DUEL_BG}"></div>`;
     $('meaning').textContent='뻗은 발 바깥쪽으로 지나가기';$('preview').setAttribute('aria-label','미리보기: 수비수가 한쪽 발을 뻗으면 그 발 바깥쪽으로 지나간다');return;
   }
-  sample=nextCue(sample,Math.random);
+  sample=nextCue(sample,Math.random,CUES[cfg.level]);
   $('preview').innerHTML=`<div class="face" style="background:${sample.bg}">${cueSvg(sample)}</div>`;$('meaning').textContent=sample.act;$('preview').setAttribute('aria-label','신호 미리보기: '+sample.act);
 }
 $('form').addEventListener('change',refresh);$('form').addEventListener('submit',e=>e.preventDefault());
 setInterval(()=>{if(!run&&!document.hidden)preview()},3000);
 
-function beep(freq,len){
+function beep(freq,len,late=0){
   if(!audio)return;
-  try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=freq;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len)}catch{}
+  try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+late;o.frequency.value=freq;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len);return o}catch{}
 }
+const play=(tone,late=0)=>tone.map(([f,l,d])=>beep(f,l,d+late));
+// 박자 소리는 한 박 먼저 예약해 고르게 낸다. 그만두면 예약한 소리를 지운다.
+let booked=[];
+function unbook(){for(const o of booked)try{o?.stop()}catch{}booked=[]}
 async function keepAwake(){
   try{const l=await navigator.wakeLock.request('screen');if(!run||run.since===null){l.release();return}lock?.release();lock=l;run.awake=true}
   catch{if(run)run.awake=false}
@@ -231,7 +271,7 @@ const elapsed=()=>run.base+(run.since===null?0:(performance.now()-run.since)/100
 
 function begin(){
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{audio=null}
-  run={tl:buildTimeline(cfg),base:0,since:performance.now(),drawn:'',seg:null,awake:null};
+  unbook();run={tl:buildTimeline(cfg),base:0,since:performance.now(),drawn:'',seg:null,awake:null};
   $('setup').hidden=true;$('run').hidden=false;$('done').hidden=$('paused').hidden=true;$('tap').hidden=false;
   try{document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch{}
   keepAwake();clearInterval(timer);timer=setInterval(tick,50);tick();$('tap').focus({preventScroll:true});
@@ -241,7 +281,8 @@ function tick(){
   const t=elapsed(),s=segmentAt(run.tl,t);if(!s)return finish();
   if(s!==run.seg){
     const before=run.seg;run.seg=s;
-    if(s.kind==='rest')beep(520,.7);else if((s.kind==='cue'||s.kind==='duel')&&(before?.kind==='ready'||before?.kind==='rest'))beep(980,.35);
+    if(s.kind==='rest')beep(520,.7);else if(s.kind==='cue'&&s.cue.tone)play(s.cue.tone);else if(s.kind==='touch'&&before?.kind!=='cue')beep(700,.6);else if((s.kind==='cue'||s.kind==='duel')&&(before?.kind==='ready'||before?.kind==='rest'))beep(980,.35);
+    const next=run.tl.segments[run.tl.segments.indexOf(s)+1];if(next?.kind==='beat')booked=play(next.cue.tone,next.start-t);
   }
   const left=Math.ceil(s.end-t);
   const key=[s.start,s.kind==='ready'||s.kind==='rest'?left+'/'+run.awake:''].join();
@@ -250,11 +291,12 @@ function tick(){
   if(s.kind==='ready'||s.kind==='rest')
     st.innerHTML=`<div class="wait">${s.kind==='ready'?'곧 시작합니다':'쉬는 시간'}<b>${left}</b>${s.set} / ${cfg.sets} 세트<span>${run.awake===false?'화면 꺼짐 방지를 쓸 수 없어요. 자동 잠금 시간을 늘려 주세요.':'화면을 누르면 일시정지'}</span></div>`;
   else if(s.kind==='duel'||s.kind==='idle'){if(!st.querySelector('.duel'))st.innerHTML=`<div class="face duel" style="background:${DUEL_BG}">${duelSvg(s,t)}</div>`}
+  else if(s.kind==='touch')st.innerHTML=`<div class="face" style="background:#10291f">${cueSvg({short:'볼터치',ink:'#6f9b87'})}</div>`;
   else st.innerHTML=`<div class="face" style="background:${s.cue.bg}">${cueSvg(s.cue)}</div>`;
 }
 function pause(){
   if(!run||run.since===null)return;
-  run.base=elapsed();run.since=null;letSleep();$('left').textContent=`남은 시간 ${clock(Math.max(0,run.tl.total-run.base))}`;$('tap').hidden=true;$('paused').hidden=false;$('resume').focus();
+  run.base=elapsed();run.since=null;audio?.suspend?.();letSleep();$('left').textContent=`남은 시간 ${clock(Math.max(0,run.tl.total-run.base))}`;$('tap').hidden=true;$('paused').hidden=false;$('resume').focus();
 }
 function resume(){run.since=performance.now();audio?.resume?.();$('paused').hidden=true;$('tap').hidden=false;keepAwake();tick()}
 function finish(){
@@ -262,7 +304,7 @@ function finish(){
   $('doneInfo').textContent=`${cfg.work}초 × ${cfg.sets}세트를 마쳤습니다.${cfg.level==='timing'?` 수비가 발을 ${run.tl.pokes}번 뻗었어요.`:''}`;$('tap').hidden=true;$('done').hidden=false;
 }
 function home(){
-  clearInterval(timer);letSleep();run=null;$('run').hidden=true;$('setup').hidden=false;
+  clearInterval(timer);letSleep();unbook();run=null;$('run').hidden=true;$('setup').hidden=false;
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('start').focus({preventScroll:true});
 }
 $('start').onclick=begin;$('again').onclick=begin;$('tap').onclick=pause;$('resume').onclick=resume;$('quit').onclick=home;$('home').onclick=home;
