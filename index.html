@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>축구 시야 훈련</title>
-<meta name="claude:search" content="축구 볼터치를 하면서 고개를 들어 보는 시야(스캐닝) 훈련 도구. 휴대폰을 세워 두면 기본형은 상대가 달려드는 쪽(왼쪽, 오른쪽, 앞쪽, 뒤쪽)을 큰 글자로 보여 주고, 고급형은 쓰는 발과 색, 도형을 더한 신호가 전체 화면에 무작위 간격으로 바뀐다. 신호 요소, 속도, 세트를 고르고, 고급형에서는 끝나고 별이 나온 횟수를 맞혀 본다. 짙은 초록 바탕의 휴대폰용 화면.">
+<meta name="claude:search" content="축구 볼터치를 하면서 고개를 들어 보는 시야(스캐닝) 훈련 도구. 휴대폰을 세워 두면 기본형은 상대가 달려드는 쪽(왼쪽, 오른쪽, 앞쪽, 뒤쪽)을 큰 글자로 보여 주고, 고급형은 쓰는 발과 색, 도형을 더한 신호가 전체 화면에 무작위 간격으로 바뀐다. 신호 요소, 속도, 세트를 고르고, 고급형에서는 끝나고 별이 나온 횟수를 맞혀 본다. 타이밍은 마주 선 수비수가 무작위 순간에 한쪽 발을 뻗으면 반대쪽으로 팬텀 드리블하는 훈련이다. 짙은 초록 바탕의 휴대폰용 화면.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#123f2f">
 <style>
@@ -22,6 +22,7 @@ h1{font-size:32px;line-height:1.15;letter-spacing:-1px;margin:0 0 6px}
 h2,legend{font-size:18px;font-weight:700;line-height:1.35;margin:0 0 10px;padding:0}
 p{margin:0}.soft{color:var(--soft);font-size:15px}
 .cols{display:grid;gap:26px;margin-top:18px}
+.duel svg{padding:0!important}
 #preview{height:min(38vh,310px);border-radius:18px;overflow:hidden}
 .face{display:grid;place-items:center;width:100%;height:100%}
 .face svg{display:block;width:100%;height:100%;padding:16px}
@@ -58,21 +59,23 @@ ol{margin:0;padding-left:22px;color:var(--soft);font-size:15px}li{margin-bottom:
 .step{display:flex;justify-content:center;align-items:center;gap:18px}.step button{width:64px;height:64px;font-size:28px;padding:0}
 output{font-size:64px;font-weight:800;line-height:1;min-width:96px;font-variant-numeric:tabular-nums}
 #result{font-size:20px;font-weight:700}
+#preview.duel{height:min(46vh,380px)}
 @media(min-width:760px){main{padding-top:36px}.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:26px 48px}#form{grid-column:2;grid-row:1/3}#preview{height:360px}h1{font-size:42px}.bar button{max-width:420px;display:block;margin:auto}}
 </style>
 </head>
 <body>
 <main id="setup">
   <h1>축구 시야 훈련</h1>
-  <p class="soft">볼터치를 계속하면서 고개를 들어 신호를 읽고 반응하세요. 신호는 소리 없이 바뀝니다.</p>
+  <p class="soft" id="intro"></p>
   <div class="cols">
     <div>
       <div id="preview" role="img" aria-label="신호 미리보기"></div>
       <p id="meaning"></p>
     </div>
     <form id="form">
-      <fieldset><legend>훈련 종류</legend><div class="opts two" data-radio="level"></div></fieldset>
+      <fieldset><legend>훈련 종류</legend><div class="opts" data-radio="level"></div></fieldset>
       <fieldset data-level="basic"><legend>바뀌는 간격</legend><div class="opts" data-radio="sec"></div></fieldset>
+      <fieldset data-level="timing"><legend>난이도</legend><div class="opts" data-radio="duel"></div></fieldset>
       <div data-level="advanced">
       <fieldset><legend>신호 방식</legend><div class="opts two" data-radio="mode"></div></fieldset>
       <fieldset><legend>바뀌는 간격</legend><div class="opts" data-radio="pace"></div></fieldset>
@@ -86,6 +89,7 @@ output{font-size:64px;font-weight:800;line-height:1;min-width:96px;font-variant-
       <label class="switch" id="wordsRow"><input type="checkbox" id="words"><span>신호 뜻을 글로 보기<small>익숙해지면 끄세요.</small></span></label>
       <label class="switch"><input type="checkbox" id="sound"><span>세트 시작·끝 소리</span></label>
       </div>
+      <label class="switch" data-level="timing"><input type="checkbox" id="aid"><span>피할 방향 보여 주기<small>발이 나온 뒤 잠깐 있다가 화살표가 나옵니다. 맞게 피했는지 확인하세요.</small></span></label>
     </form>
     <div>
       <h2>신호의 뜻</h2>
@@ -93,7 +97,7 @@ output{font-size:64px;font-weight:800;line-height:1;min-width:96px;font-variant-
       <h2>준비</h2>
       <ol>
         <li>휴대폰을 공이 맞지 않게 2~3m 앞, 눈높이에 가깝게 세웁니다.</li>
-        <li>신호 사이에는 제자리에서 양발 안쪽으로 공을 번갈아 터치합니다.</li>
+        <li id="between"></li>
         <li>화면이 중간에 꺼지면 휴대폰의 자동 잠금 시간을 늘려 주세요.</li>
       </ol>
     </div>
@@ -115,17 +119,20 @@ output{font-size:64px;font-weight:800;line-height:1;min-width:96px;font-variant-
 // 화면을 건드리지 않는 계산부. tests/football-vision.test.mjs 가 이 부분을 검사한다.
 // 신호: 상대가 달려드는 쪽. tip 은 대응 예시.
 const PRESS=[{short:'왼쪽',name:'빨강',act:'왼쪽에서 달려든다',tip:'오른쪽으로 빠지기',bg:'#d3202c',ink:'#fff'},{short:'오른쪽',name:'파랑',act:'오른쪽에서 달려든다',tip:'왼쪽으로 빠지기',bg:'#0b57c9',ink:'#fff'},{short:'앞쪽',name:'노랑',act:'앞에서 달려든다',tip:'공을 뒤로 끌기',bg:'#ffd60a',ink:'#111'},{short:'뒤쪽',name:'초록',act:'뒤에서 달려든다',tip:'몸으로 가리고 앞으로',bg:'#0a7d3c',ink:'#fff'}];
-const LEVELS={basic:{name:'기본형',note:'상대가 오는 쪽만'},advanced:{name:'고급형',note:'무작위·발·별 세기'}},SECS=[2,3,4,5,6,8];
+const LEVELS={basic:{name:'기본형',note:'상대가 오는 쪽만'},advanced:{name:'고급형',note:'무작위·발·별 세기'},timing:{name:'타이밍',note:'팬텀 드리블'}},SECS=[2,3,4,5,6,8];
 const SHAPES=[{id:'circle',name:'동그라미',short:'오른발',act:'오른발'},{id:'triangle',name:'세모',short:'왼발',act:'왼발'},{id:'square',name:'네모',short:'양발',act:'양발 번갈아'}];
 const PACES={slow:{name:'느리게',range:[5,8]},normal:{name:'보통',range:[3.5,6]},fast:{name:'빠르게',range:[2,4]}};
 const SHOWS={always:{name:'계속',sec:Infinity},two:{name:'2초만',sec:2},one:{name:'1초만',sec:1}};
 const WORKS=[30,60,90],SETS=[1,3,5],READY=5,REST=30,STAR=2.5;
 const MODES={text:{name:'글자',note:'왼쪽'},code:{name:'암호',note:'색·도형'}};
-const DEFAULTS={level:'basic',sec:4,mode:'text',shape:false,pace:'slow',show:'always',work:60,sets:3,stars:true,words:true,sound:true};
+// 타이밍: 수비가 wait 초 사이에 무작위로 기다렸다가 poke 초 만에 발을 뻗는다. AFTER = 뻗기 시작해 자세를 되찾기까지.
+const DUELS={slow:{name:'느리게',wait:[2.5,4.5],poke:.6},normal:{name:'보통',wait:[1.5,3.5],poke:.4},fast:{name:'빠르게',wait:[.8,2.5],poke:.25}},AFTER=2,BACK=.4;
+const DEFAULTS={level:'basic',duel:'slow',aid:true,sec:4,mode:'text',shape:false,pace:'slow',show:'always',work:60,sets:3,stars:true,words:true,sound:true};
 function cleanConfig(raw){
   const c={...DEFAULTS,rest:REST},r=raw&&typeof raw==='object'?raw:{};
-  for(const k of ['shape','stars','words','sound'])if(typeof r[k]==='boolean')c[k]=r[k];
+  for(const k of ['shape','stars','words','sound','aid'])if(typeof r[k]==='boolean')c[k]=r[k];
   if(Object.hasOwn(LEVELS,r.level))c.level=r.level;
+  if(Object.hasOwn(DUELS,r.duel))c.duel=r.duel;
   if(SECS.includes(r.sec))c.sec=r.sec;
   if(Object.hasOwn(MODES,r.mode))c.mode=r.mode;
   if(Object.hasOwn(PACES,r.pace))c.pace=r.pace;
@@ -135,7 +142,23 @@ function cleanConfig(raw){
   return c;
 }
 // 저장된 고급 설정은 그대로 두고, 실제 훈련에 쓸 값만 돌려준다.
-function active(c){return c.level==='basic'?{...c,mode:'text',show:'always',stars:false,words:false,sound:true,shape:false}:c}
+function active(c){return c.level!=='advanced'?{...c,mode:'text',show:'always',stars:false,words:false,sound:true,shape:false}:c}
+function nextSide(last,rng){
+  // 같은 쪽은 세 번까지만 이어진다. side 는 화면에서 보이는 쪽.
+  const [a,b,c]=last.slice(-3);if(c&&a===b&&b===c)return a==='left'?'right':'left';
+  return rng()<.5?'left':'right';
+}
+// 발을 얼마나 뻗었는지 0~1
+function lunge(seg,t,poke){
+  const x=t-seg.at;if(x<=0)return 0;
+  if(x<poke){const k=1-x/poke;return 1-k*k}
+  return x<=AFTER-BACK?1:Math.max(0,(AFTER-x)/BACK);
+}
+// 마주 선 수비수의 관절 위치 (화면 좌표 100×150)
+function pose(p,side,sway=0){
+  const d=side==='left'?-1:1,mix=(a,b)=>a+(b-a)*p,leg=k=>{const on=k===d;return {hip:[50+k*6+sway+d*5*p,72],knee:[50+k*(on?mix(13,24):13)+sway*(1-p)/2,on?mix(92,96):92],foot:[50+k*(on?mix(13,31):13),on?mix(114,130):114],w:on?mix(9,13):9,p:on?p:0,k}};
+  return {left:leg(-1),right:leg(1),hip:[50+sway+d*5*p,72],neck:[50+sway*1.3+d*2*p,38+2*p],head:[50+sway*1.4+d*3*p,24+2*p]};
+}
 function nextCue(c,prev,rng){
   // 방향은 바로 앞 신호와 반드시 달라진다.
   const pick=(list,old)=>{const l=list.filter(x=>x!==old);return l[Math.floor(rng()*l.length)]};
@@ -143,18 +166,27 @@ function nextCue(c,prev,rng){
 }
 function buildTimeline(c,rng=Math.random){
   const segments=[{kind:'ready',start:0,end:READY,set:1}];let t=READY,prev=null,stars=0;
-  const basic=c.level==='basic',[min,max]=basic?[c.sec,c.sec]:PACES[c.pace].range;
+  const sides=[],basic=c.level==='basic',[min,max]=basic?[c.sec,c.sec]:PACES[c.pace].range;
   for(let set=1;set<=c.sets;set++){
     const end=READY+set*c.work+(set-1)*c.rest;
+    if(c.level==='timing'){
+      const [lo,hi]=DUELS[c.duel].wait;
+      while(end-t>=lo+AFTER){
+        const at=t+lo+rng()*(Math.min(hi,end-t-AFTER)-lo),side=nextSide(sides,rng);
+        sides.push(side);segments.push({kind:'duel',start:t,at,end:at+AFTER,set,side});t=at+AFTER;
+      }
+      if(end>t){segments.push({kind:'idle',start:t,end,set});t=end}
+    }
     while(t<end){
       let d=min+rng()*(max-min);if(basic?end-t<d:end-t-d<min)d=end-t;
       prev=nextCue(c,prev,rng);segments.push({kind:'cue',start:t,end:t+d,set,cue:prev});t+=d;
       if(c.stars&&end-t>=STAR+min&&rng()<.25){segments.push({kind:'star',start:t,end:t+STAR,set});t+=STAR;stars++}
     }
-    t=end;segments[segments.length-1].end=end;
+    if(c.level!=='timing')segments[segments.length-1].end=end;
+    t=end;
     if(set<c.sets){segments.push({kind:'rest',start:t,end:t+c.rest,set:set+1});t+=c.rest}
   }
-  return {segments,stars,total:t};
+  return {segments,stars,pokes:sides.length,total:t};
 }
 function segmentAt(tl,t){return tl.segments.find(s=>t>=s.start&&t<s.end)||null}
 function textLines(q){return [q.color.short,q.shape&&q.shape.short].filter(Boolean)}
@@ -177,32 +209,65 @@ const STAR_SVG='<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff" 
 
 function radios(name,list){document.querySelector(`[data-radio=${name}]`).innerHTML=list.map(([v,t,s])=>`<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}${s?`<small>${s}</small>`:''}</label>`).join('')}
 radios('level',Object.entries(LEVELS).map(([k,l])=>[k,l.name,l.note]));radios('sec',SECS.map(v=>[v,v+'초']));
+radios('duel',Object.entries(DUELS).map(([k,d])=>[k,d.name,d.poke+'초에 뻗기']));
 radios('mode',Object.entries(MODES).map(([k,m])=>[k,m.name,m.note]));
 radios('pace',Object.entries(PACES).map(([k,p])=>[k,p.name,p.range.join('~')+'초']));
 radios('show',Object.entries(SHOWS).map(([k,p])=>[k,p.name]));
 radios('work',WORKS.map(v=>[v,v+'초']));radios('sets',SETS.map(v=>[v,v+'세트']));
 
-const CHECKS=['shape','stars','words','sound'];
+const CHECKS=['shape','stars','words','sound','aid'];
 for(const k of CHECKS)$(k).checked=cfg[k];
-for(const k of ['level','sec','mode','pace','show','work','sets'])$(k+'-'+cfg[k]).checked=true;
+for(const k of ['level','duel','sec','mode','pace','show','work','sets'])$(k+'-'+cfg[k]).checked=true;
 const clock=s=>{s=Math.ceil(s);return s<60?s+'초':Math.floor(s/60)+'분'+(s%60?' '+s%60+'초':'')};
 function refresh(){
   const basic=$('level-basic').checked,raw={};
   for(const k of CHECKS)raw[k]=$(k).checked;
-  for(const k of ['level','sec','mode','pace','show','work','sets']){const v=document.querySelector(`[name=${k}]:checked`).value;raw[k]=k==='work'||k==='sets'||k==='sec'?+v:v}
-  for(const el of document.querySelectorAll('[data-level]'))el.hidden=(el.dataset.level==='basic')!==basic;
+  for(const k of ['level','duel','sec','mode','pace','show','work','sets']){const v=document.querySelector(`[name=${k}]:checked`).value;raw[k]=k==='work'||k==='sets'||k==='sec'?+v:v}
+  for(const el of document.querySelectorAll('[data-level]'))el.hidden=el.dataset.level!==raw.level;
   const text=raw.mode==='text';
   $('shapeNote').textContent=text?'방향 아래에 왼발, 오른발, 양발이 함께 나옵니다.':'동그라미, 세모, 네모로 나옵니다.';
   $('wordsRow').hidden=text;
   cfg=cleanConfig(raw);play=active(cfg);store.set(cfg);
   $('summary').textContent=`총 ${clock(play.sets*play.work+(play.sets-1)*play.rest)}${play.sets>1?' (휴식 포함)':''}`;
+  const duel=play.level==='timing';
+  $('intro').textContent=duel?'수비가 발을 뻗는 순간, 반대쪽으로 팬텀 드리블해서 피하세요. 언제 어느 발이 나올지는 무작위입니다.':'볼터치를 계속하면서 고개를 들어 신호를 읽고 반응하세요. 신호는 소리 없이 바뀝니다.';
+  $('between').textContent=duel?'발이 나오기 전에는 제자리에서 양발 안쪽으로 공을 짧게 번갈아 터치하고, 피한 뒤에는 가운데로 돌아옵니다.':'신호 사이에는 제자리에서 양발 안쪽으로 공을 번갈아 터치합니다.';
   const rows=[];
-  for(const p of PRESS)rows.push([`<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="18" fill="${p.bg}" stroke="#fff" stroke-width="5"/></svg>${basic||text?p.short:p.name}`,`${p.act} → ${p.tip}`]);
+  if(duel)rows.push(['화면 오른쪽 발','왼쪽으로 피하기: 오른발 안쪽으로 밀고, 왼발 안쪽으로 바로 받기'],['화면 왼쪽 발','오른쪽으로 피하기: 왼발 안쪽으로 밀고, 오른발 안쪽으로 바로 받기']);
+  else for(const p of PRESS)rows.push([`<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="18" fill="${p.bg}" stroke="#fff" stroke-width="5"/></svg>${basic||text?p.short:p.name}`,`${p.act} → ${p.tip}`]);
   if(play.shape&&!text)for(const s of SHAPES)rows.push([`<svg viewBox="0 0 100 100" aria-hidden="true">${shapeMark(s.id,'#fff')}</svg>${s.name}`,s.act]);
   $('legend').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
   sample=null;preview();
 }
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+function duelSvg(s,t){
+  const {poke}=DUELS[play.duel],raw=s.at===undefined?0:lunge(s,t,poke),p=calm.matches?+(raw>0):raw,q=pose(p,s.side||'left',calm.matches?0:Math.sin(t*5)*2.2*(1-p));
+  const x=s.at===undefined?-1:t-s.at,go=s.side==='left'?1:-1,help=play.aid&&x>poke+.3&&x<AFTER-BACK,slide=help?Math.min(1,(x-poke-.3)/.25):0;
+  const leg=l=>`<path d="M${l.hip} ${l.knee}" stroke="#f1c9a5" stroke-width="${l.w}"/><path d="M${l.knee} ${l.foot}" stroke="#d3202c" stroke-width="${l.w}"/><ellipse cx="${l.foot[0]+l.k*2*l.p}" cy="${l.foot[1]+3}" rx="${6.5+4.5*l.p}" ry="${4.5+2.5*l.p}" fill="#dcf479" stroke="#10291f"/>`;
+  const legs=[q.left,q.right].sort((a,b)=>a.p-b.p).map(leg).join(''),[hx,hy]=q.hip,[nx,ny]=q.neck,arm=k=>`<path d="M${nx+k*9} ${ny+5}L${nx+k*20} ${ny+17}L${nx+k*27} ${ny+10}" fill="none" stroke="#f1c9a5" stroke-width="5.5"/>`;
+  return `<svg viewBox="0 0 100 150" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="50" cy="119" rx="30" ry="5" fill="#0d3b29"/>${arm(-1)}${arm(1)}${legs}<path d="M${nx-9} ${ny+3}H${nx+9}L${hx+8} ${hy-6}H${hx-8}Z" fill="#d3202c" stroke="#d3202c" stroke-width="7"/><path d="M${hx-8} ${hy-3}H${hx+8}L${hx+10} ${hy+8}H${hx-10}Z" fill="#fff" stroke="#fff" stroke-width="5"/><circle cx="${q.head[0]}" cy="${q.head[1]}" r="10" fill="#f1c9a5"/><path d="M${q.head[0]-10} ${q.head[1]-1}a10 10 0 0 1 20 0q-10-6-20 0Z" fill="#241a14"/>${help?`<path d="M${50+go*12} 100H${50+go*38}M${50+go*28} 89L${50+go*40} 100L${50+go*28} 111" fill="none" stroke="#fff" stroke-width="7"/>`:''}<circle cx="${50+go*32*slide}" cy="140" r="7" fill="#fff" stroke="#10291f" stroke-width="1.5"/><path d="M${50+go*32*slide} 136.5l3.3 2.4-1.3 3.9h-4l-1.3-3.9Z" fill="#10291f"/></svg>`;
+}
+const DUEL_BG='#1f7a50';
+let demo=null;
+// 타이밍 훈련만 매 프레임 다시 그린다.
+function frame(){
+  requestAnimationFrame(frame);
+  if(play.level!=='timing'||document.hidden)return;
+  if(run){
+    if(run.since===null||!run.seg)return;
+    const t=elapsed(),s=run.seg;if((s.kind!=='duel'&&s.kind!=='idle')||t>=s.end)return;
+    const f=$('stage').querySelector('.duel');if(f)f.innerHTML=duelSvg(s,t);return;
+  }
+  const now=performance.now()/1000;
+  if(!demo||now>=demo.end){demo={start:now,at:now+1.2,end:now+1.2+AFTER,side:demo?.side==='right'?'left':'right'}}
+  $('preview').firstElementChild.innerHTML=duelSvg(demo,now);
+}
 function preview(){
+  const duel=play.level==='timing';$('preview').className=duel?'duel':'';
+  if(duel){
+    if(!$('preview').querySelector('.duel'))$('preview').innerHTML=`<div class="face duel" style="background:${DUEL_BG}"></div>`;
+    $('meaning').textContent='발이 나온 반대쪽으로 피하기';$('preview').setAttribute('aria-label','미리보기: 수비수가 한쪽 발을 뻗으면 반대쪽으로 피한다');return;
+  }
   sample=nextCue(play,sample,Math.random);const f=cueSvg(sample),m=meaning(sample);
   $('preview').innerHTML=`<div class="face" style="background:${f.bg}">${f.svg}</div>`;$('meaning').textContent=m;$('preview').setAttribute('aria-label','신호 미리보기: '+m);
 }
@@ -232,14 +297,15 @@ function tick(){
   const t=elapsed(),s=segmentAt(run.tl,t);if(!s)return finish();
   if(s!==run.seg){
     const before=run.seg;run.seg=s;
-    if(s.kind==='rest')beep(520,.7);else if(s.kind==='cue'&&(before?.kind==='ready'||before?.kind==='rest'))beep(980,.35);
+    if(s.kind==='rest')beep(520,.7);else if((s.kind==='cue'||s.kind==='duel')&&(before?.kind==='ready'||before?.kind==='rest'))beep(980,.35);
   }
   const left=Math.ceil(s.end-t),seen=t-s.start<SHOWS[play.show].sec;
-  const key=[s.start,s.kind==='ready'||s.kind==='rest'?left+'/'+run.awake:s.kind==='star'||seen].join();
+  const key=[s.start,s.kind==='ready'||s.kind==='rest'?left+'/'+run.awake:s.kind==='star'||s.kind==='duel'||s.kind==='idle'||seen].join();
   if(key===run.drawn)return;run.drawn=key;
   const st=$('stage');st.className='';
   if(s.kind==='ready'||s.kind==='rest')
     st.innerHTML=`<div class="wait">${s.kind==='ready'?'곧 시작합니다':'쉬는 시간'}<b>${left}</b>${s.set} / ${play.sets} 세트<span>${run.awake===false?'화면 꺼짐 방지를 쓸 수 없어요. 자동 잠금 시간을 늘려 주세요.':'화면을 누르면 일시정지'}</span></div>`;
+  else if(s.kind==='duel'||s.kind==='idle'){if(!st.querySelector('.duel'))st.innerHTML=`<div class="face duel" style="background:${DUEL_BG}">${duelSvg(s,t)}</div>`}
   else if(s.kind==='star')st.innerHTML=`<div class="face" style="background:#000">${STAR_SVG}</div>`;
   else if(!seen)st.innerHTML='<div class="face" style="background:#000"></div>';
   else{const f=cueSvg(s.cue);const words=play.words&&play.mode==='code';if(words)st.className='words';
@@ -252,7 +318,7 @@ function pause(){
 function resume(){run.since=performance.now();audio?.resume?.();$('paused').hidden=true;$('tap').hidden=false;keepAwake();tick()}
 function finish(){
   clearInterval(timer);beep(520,1.1);letSleep();run.since=null;run.done=true;guess=0;$('guess').textContent=0;
-  $('doneInfo').textContent=`${play.work}초 × ${play.sets}세트를 마쳤습니다.`;$('quiz').hidden=!play.stars;$('result').textContent='';$('tap').hidden=true;$('done').hidden=false;
+  $('doneInfo').textContent=`${play.work}초 × ${play.sets}세트를 마쳤습니다.${play.level==='timing'?` 수비가 발을 ${run.tl.pokes}번 뻗었어요.`:''}`;$('quiz').hidden=!play.stars;$('result').textContent='';$('tap').hidden=true;$('done').hidden=false;
 }
 function home(){
   clearInterval(timer);letSleep();run=null;$('run').hidden=true;$('setup').hidden=false;
@@ -263,7 +329,7 @@ $('plus').onclick=()=>$('guess').textContent=guess=Math.min(99,guess+1);
 $('minus').onclick=()=>$('guess').textContent=guess=Math.max(0,guess-1);
 $('check').onclick=()=>{const n=run.tl.stars;$('quiz').hidden=true;$('result').textContent=guess===n?`정답! 별은 ${n}번 나왔어요.`:`별은 ${n}번 나왔어요. (내 답 ${guess}번)${guess<n?' 고개를 조금 더 자주 들어 보세요.':''}`};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-refresh();
+refresh();frame();
 }
 </script>
 </body>
