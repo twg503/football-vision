@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>축구 시야 훈련</title>
-<meta name="claude:search" content="축구 볼터치를 하면서 고개를 들어 보는 시야(스캐닝) 훈련 도구. 휴대폰을 세워 두면 기본형은 상대가 달려드는 쪽(왼쪽, 오른쪽, 앞쪽, 뒤쪽)을 큰 글자로 보여 주고, 타이밍은 마주 선 수비수가 무작위 순간에 한쪽 발을 뻗으면 그 발 바깥쪽으로 팬텀 드리블하는 훈련이다. 뒤 보기는 소리가 나면 어깨 너머로 뒤에 둔 화면의 붙었다/비었다를 확인하고, 속도는 천천히/빠르게/멈춰에 맞춰 드리블하며, 박자는 점점 빨라지는 박자에 맞춰 양발로 공 위를 번갈아 터치한다. 짙은 초록 바탕의 휴대폰용 화면.">
+<meta name="claude:search" content="축구 볼터치를 하면서 고개를 들어 보는 시야(스캐닝) 훈련 도구. 휴대폰을 세워 두면 기본형은 상대가 달려드는 쪽(왼쪽, 오른쪽, 바로 뒤, 먼 뒤)을 큰 글자로 보여 주고, 타이밍은 마주 선 수비수가 무작위 순간에 한쪽 발을 뻗으면 그 발 바깥쪽으로 팬텀 드리블하는 훈련이다. 뒤 보기는 소리가 나면 어깨 너머로 뒤에 둔 화면의 붙었다/비었다를 확인하고, 속도는 천천히/빠르게/멈춰에 맞춰 드리블하며, 박자는 점점 빨라지는 박자에 맞춰 양발로 공 위를 번갈아 터치한다. 짙은 초록 바탕의 휴대폰용 화면.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#123f2f">
 <style>
@@ -26,6 +26,8 @@ p{margin:0}.soft{color:var(--soft);font-size:15px}
 #preview{height:min(38vh,310px);border-radius:18px;overflow:hidden}
 .face{display:grid;place-items:center;width:100%;height:100%}
 .face svg{display:block;width:100%;height:100%;padding:16px}
+.face .one{display:none}
+@media(orientation:landscape){#stage .one{display:block}#stage .two{display:none}}
 #meaning{font-size:20px;font-weight:700;margin-top:10px;min-height:31px}
 fieldset{border:0;margin:0 0 24px;padding:0}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -94,8 +96,8 @@ ol{margin:0;padding-left:22px;color:var(--soft);font-size:15px}li{margin-bottom:
 </div>
 <script id="engine">
 // 화면을 건드리지 않는 계산부. tests/football-vision.test.mjs 가 이 부분을 검사한다.
-// 신호: 상대가 달려드는 쪽. tip 은 대응 예시.
-const PRESS=[{short:'왼쪽',act:'왼쪽에서 달려든다',tip:'오른쪽으로 빠지기',bg:'#d3202c',ink:'#fff'},{short:'오른쪽',act:'오른쪽에서 달려든다',tip:'왼쪽으로 빠지기',bg:'#0b57c9',ink:'#fff'},{short:'앞쪽',act:'앞에서 달려든다',tip:'공을 뒤로 끌기',bg:'#ffd60a',ink:'#111'},{short:'뒤쪽',act:'뒤에서 달려든다',tip:'몸으로 가리고 앞으로',bg:'#0a7d3c',ink:'#fff'}];
+// 신호: 상대가 오는 쪽. 뒤는 벽을 보고 섰을 때의 등 뒤이고, 거리로 둘로 나눈다. tip 은 대응 예시.
+const PRESS=[{short:'왼쪽',act:'왼쪽에서 달려든다',tip:'오른쪽으로 빠지기',bg:'#d3202c',ink:'#fff'},{short:'오른쪽',act:'오른쪽에서 달려든다',tip:'왼쪽으로 빠지기',bg:'#0b57c9',ink:'#fff'},{short:'바로 뒤',act:'등 뒤에 바짝 붙었다',tip:'몸으로 공 지키기',bg:'#ffd60a',ink:'#111'},{short:'먼 뒤',act:'뒤에서 떨어져 온다',tip:'돌아서 나가기',bg:'#0a7d3c',ink:'#fff'}];
 const LEVELS={basic:{name:'기본형',note:'상대 방향'},timing:{name:'타이밍',note:'팬텀 드리블'},back:{name:'뒤 보기',note:'어깨 너머'},speed:{name:'속도',note:'드리블'},beat:{name:'박자',note:'발바닥 터치'}},SECS=[2,3,4,5,6,8];
 // tone: [주파수, 길이, 늦추기] 목록. 뒤 보기는 두 신호의 소리가 같아야 돌아봐야만 알 수 있다.
 const LOOK=[[1320,.25,0]];
@@ -189,6 +191,12 @@ const store={get(){try{return JSON.parse(localStorage.getItem(KEY))}catch{return
 let cfg=cleanConfig(store.get()),run=null,timer=0,lock=null,audio=null,sample=null;
 
 function cueSvg(q){
+  // 띄어쓴 말은 세로 화면에서 두 줄, 가로 화면에서 한 줄로 보여 글자를 크게 유지한다.
+  const [a,b]=q.short.split(' ');
+  if(b){
+    const w=(a.length+b.length)*98+40,text=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="100" font-weight="800" fill="${q.ink}">${s}</text>`;
+    return `<svg class="two" viewBox="0 0 206 220" aria-hidden="true">${text(103,92,a)}${text(103,200,b)}</svg><svg class="one" viewBox="0 0 ${w} 112" aria-hidden="true">${text(w/2,92,q.short)}</svg>`;
+  }
   const w=q.short.length*98+10;
   return `<svg viewBox="0 0 ${w} 112" aria-hidden="true"><text x="${w/2}" y="92" text-anchor="middle" font-size="100" font-weight="800" fill="${q.ink}">${q.short}</text></svg>`;
 }
@@ -201,7 +209,7 @@ radios('work',WORKS.map(v=>[v,v+'초']));radios('sets',SETS.map(v=>[v,v+'세트'
 for(const k of ['level','duel','sec','work','sets'])$(k+'-'+cfg[k]).checked=true;
 const clock=s=>{s=Math.ceil(s);return s<60?s+'초':Math.floor(s/60)+'분'+(s%60?' '+s%60+'초':'')};
 const HELP={
-  basic:{intro:'볼터치를 계속하면서 고개를 들어 신호를 읽고 반응하세요. 신호는 소리 없이 바뀝니다.',between:'신호 사이에는 제자리에서 양발 안쪽으로 공을 번갈아 터치합니다.'},
+  basic:{intro:'벽에 패스하고, 뒤로 돌아 화면을 보고 반응하세요. 신호는 소리 없이 바뀝니다.',place:'벽을 보고 섰을 때 내 뒤 2~3m에, 공이 맞지 않게 눈높이에 가깝게 휴대폰을 세웁니다.',between:'「뒤」는 벽을 보고 섰을 때의 등 뒤입니다. 움직인 뒤에는 다시 벽을 보고 패스합니다.'},
   timing:{intro:'수비가 발을 뻗는 순간, 그 발 바깥쪽으로 팬텀 드리블해서 지나가세요. 언제 어느 발이 나올지는 무작위입니다.',between:'발이 나오기 전에는 제자리에서 양발 안쪽으로 공을 짧게 번갈아 터치하고, 지나간 뒤에는 가운데로 돌아옵니다.'},
   back:{loud:true,intro:'휴대폰을 등지고 볼터치를 하다가, 삑 소리가 나면 어깨 너머로 화면을 보고 움직이세요. 신호는 2초 동안 나옵니다.',place:'휴대폰을 공이 맞지 않게 내 뒤 2~3m, 눈높이에 가깝게 세웁니다.',between:'소리가 나기 전에는 제자리에서 볼터치를 하고, 움직인 뒤에는 다시 휴대폰을 등지고 섭니다.'},
   speed:{loud:true,intro:'드리블하다가 신호가 나오면 바로 속도를 바꾸세요. 신호마다 소리가 달라서 화면을 계속 보지 않아도 됩니다.',place:'5~10m를 오갈 수 있는 곳에서, 공이 맞지 않게 길 옆에 휴대폰을 세웁니다.',between:'끝까지 가면 돌아서 계속 드리블합니다.'},
