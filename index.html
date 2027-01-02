@@ -32,6 +32,7 @@ p{margin:0}.soft{color:var(--soft);font-size:15px}
 fieldset{border:0;margin:0 0 24px;padding:0}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .opts label{position:relative;display:grid;place-content:center;text-align:center;min-height:52px;padding:6px;border:1px solid var(--line);border-radius:12px;font-weight:600;line-height:1.3;cursor:pointer}
+.opts label:has(#sets-0){grid-column:1/-1}
 .opts small{font-size:13px;font-weight:400}
 .opts input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .opts label:has(:checked){background:var(--lime);border-color:var(--lime);color:var(--dark)}
@@ -68,7 +69,7 @@ ol{margin:0;padding-left:22px;color:var(--soft);font-size:15px}li{margin-bottom:
       <fieldset><legend>훈련 종류</legend><div class="opts" data-radio="level"></div></fieldset>
       <fieldset data-level="basic"><legend>바뀌는 간격</legend><div class="opts" data-radio="sec"></div></fieldset>
       <fieldset data-level="timing"><legend>난이도</legend><div class="opts" data-radio="duel"></div></fieldset>
-      <fieldset><legend>한 세트 시간</legend><div class="opts" data-radio="work"></div></fieldset>
+      <fieldset id="workBox"><legend>한 세트 시간</legend><div class="opts" data-radio="work"></div></fieldset>
       <fieldset><legend>세트 수 <span class="soft">(사이에 30초 휴식)</span></legend><div class="opts" data-radio="sets"></div></fieldset>
     </form>
     <div>
@@ -96,18 +97,19 @@ ol{margin:0;padding-left:22px;color:var(--soft);font-size:15px}li{margin-bottom:
 </div>
 <script id="engine">
 // 화면을 건드리지 않는 계산부. tests/football-vision.test.mjs 가 이 부분을 검사한다.
-// 신호: 상대가 오는 쪽. 뒤는 벽을 보고 섰을 때의 등 뒤이고, 거리로 둘로 나눈다. tip 은 대응 예시.
-const PRESS=[{short:'왼쪽',act:'왼쪽에서 달려든다',tip:'오른쪽으로 빠지기',bg:'#d3202c',ink:'#fff'},{short:'오른쪽',act:'오른쪽에서 달려든다',tip:'왼쪽으로 빠지기',bg:'#0b57c9',ink:'#fff'},{short:'바로 뒤',act:'등 뒤에 바짝 붙었다',tip:'몸으로 공 지키기',bg:'#ffd60a',ink:'#111'},{short:'먼 뒤',act:'뒤에서 떨어져 온다',tip:'돌아서 나가기',bg:'#0a7d3c',ink:'#fff'}];
-const LEVELS={basic:{name:'기본형',note:'상대 방향'},timing:{name:'타이밍',note:'팬텀 드리블'},back:{name:'뒤 보기',note:'어깨 너머'},speed:{name:'속도',note:'드리블'},beat:{name:'박자',note:'발바닥 터치'}},SECS=[2,3,4,5,6,8];
-// tone: [주파수, 길이, 늦추기] 목록. 뒤 보기는 두 신호의 소리가 같아야 돌아봐야만 알 수 있다.
+// tone: [주파수, 길이, 늦추기] 목록. 기본형과 뒤 보기는 신호마다 소리가 같아야 화면을 봐야만 알 수 있다.
 const LOOK=[[1320,.25,0]];
+// 신호: 상대가 오는 쪽. 뒤는 벽을 보고 섰을 때의 등 뒤이고, 거리로 둘로 나눈다. tip 은 대응 예시.
+const PRESS=[{short:'왼쪽',act:'왼쪽에서 달려든다',tip:'오른쪽으로 빠지기',bg:'#d3202c',ink:'#fff'},{short:'오른쪽',act:'오른쪽에서 달려든다',tip:'왼쪽으로 빠지기',bg:'#0b57c9',ink:'#fff'},{short:'바로 뒤',act:'등 뒤에 바짝 붙었다',tip:'몸으로 공 지키기',bg:'#ffd60a',ink:'#111'},{short:'먼 뒤',act:'뒤에서 떨어져 온다',tip:'돌아서 나가기',bg:'#0a7d3c',ink:'#fff'}].map(x=>({...x,tone:LOOK}));
+const LEVELS={basic:{name:'기본형',note:'상대 방향'},timing:{name:'타이밍',note:'팬텀 드리블'},back:{name:'뒤 보기',note:'어깨 너머'},speed:{name:'속도',note:'드리블'},beat:{name:'박자',note:'발바닥 터치'}},SECS=[2,3,4,5,6,8];
 const BACKS=[{short:'붙었다',act:'상대가 등 뒤에 붙었다',tip:'몸으로 공 지키기',bg:'#d3202c',ink:'#fff',tone:LOOK},{short:'비었다',act:'등 뒤가 비었다',tip:'돌아서 나가기',bg:'#0a7d3c',ink:'#fff',tone:LOOK}];
 const SPEEDS=[{short:'천천히',act:'걷는 속도로 몰기',sound:'짧게 한 번',sec:[4,6],bg:'#ffd60a',ink:'#111',tone:[[620,.25,0]]},{short:'빠르게',act:'바로 속도 올리기',sound:'빠르게 세 번',sec:[2.5,4],bg:'#0a7d3c',ink:'#fff',tone:[[1150,.1,0],[1150,.1,.14],[1150,.1,.28]]},{short:'멈춰',act:'발바닥으로 공 세우기',sound:'길게 한 번',sec:[2,3],bg:'#d3202c',ink:'#fff',tone:[[400,1,0]]}];
 const FEET=[{short:'왼발',act:'왼발바닥으로 공 위를 톡',bg:'#0b57c9',ink:'#fff',tone:[[660,.09,0]]},{short:'오른발',act:'오른발바닥으로 공 위를 톡',bg:'#ffd60a',ink:'#111',tone:[[880,.09,0]]}];
 const CUES={basic:PRESS,back:BACKS,speed:SPEEDS,beat:FEET};
 // 뒤 보기: GAP 초 볼터치 → LOOK_SEC 초 신호. 마지막 신호 뒤에도 움직일 시간 ACT 초를 남긴다. 박자: 세트마다 1초 간격에서 0.6초까지 빨라진다.
 const GAP=[3.5,6],LOOK_SEC=2,ACT=2,BEAT=[1,.6];
-const WORKS=[30,60,90],SETS=[1,3,5],READY=5,REST=30;
+// 세트 수 0 = 연속: 쉬는 시간 없이 NONSTOP 초까지 이어진다.
+const WORKS=[30,60,90],SETS=[1,3,5,0],READY=5,REST=30,NONSTOP=3600;
 // 타이밍: 수비가 wait 초 사이에 무작위로 기다렸다가 poke 초 만에 발을 뻗는다. AFTER = 뻗기 시작해 자세를 되찾기까지.
 const DUELS={slow:{name:'느리게',wait:[2.5,4.5],poke:.6},normal:{name:'보통',wait:[1.5,3.5],poke:.4},fast:{name:'빠르게',wait:[.8,2.5],poke:.25}},AFTER=2,BACK=.4;
 const DEFAULTS={level:'basic',duel:'slow',sec:4,work:60,sets:3};
@@ -141,9 +143,9 @@ function nextCue(prev,rng,list=PRESS){
   const l=list.filter(x=>x!==prev);return l[Math.floor(rng()*l.length)];
 }
 function buildTimeline(c,rng=Math.random){
-  const segments=[{kind:'ready',start:0,end:READY,set:1}];let t=READY,prev=null;const sides=[];
-  for(let set=1;set<=c.sets;set++){
-    const end=READY+set*c.work+(set-1)*c.rest;
+  const segments=[{kind:'ready',start:0,end:READY,set:1}];let t=READY,prev=null;const sides=[],work=c.sets?c.work:NONSTOP;
+  for(let set=1;set<=(c.sets||1);set++){
+    const end=READY+set*work+(set-1)*c.rest;
     if(c.level==='timing'){
       const [lo,hi]=DUELS[c.duel].wait;
       while(end-t>=lo+AFTER){
@@ -171,7 +173,7 @@ function buildTimeline(c,rng=Math.random){
     else if(c.level==='beat'){
       const from=t;
       for(let i=0;t<end;i++){
-        let d=BEAT[0]+(BEAT[1]-BEAT[0])*(t-from)/c.work;if(end-t-d<BEAT[1]/2)d=end-t;
+        let d=BEAT[0]+(BEAT[1]-BEAT[0])*Math.min(1,(t-from)/c.work);if(end-t-d<BEAT[1]/2)d=end-t;
         segments.push({kind:'beat',start:t,end:t+d,set,cue:FEET[i%2]});t+=d;
       }
     }
@@ -204,12 +206,12 @@ function cueSvg(q){
 function radios(name,list){document.querySelector(`[data-radio=${name}]`).innerHTML=list.map(([v,t,s])=>`<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}${s?`<small>${s}</small>`:''}</label>`).join('')}
 radios('level',Object.entries(LEVELS).map(([k,l])=>[k,l.name,l.note]));radios('sec',SECS.map(v=>[v,v+'초']));
 radios('duel',Object.entries(DUELS).map(([k,d])=>[k,d.name,d.poke+'초에 뻗기']));
-radios('work',WORKS.map(v=>[v,v+'초']));radios('sets',SETS.map(v=>[v,v+'세트']));
+radios('work',WORKS.map(v=>[v,v+'초']));radios('sets',SETS.map(v=>v?[v,v+'세트']:[v,'연속','쉬지 않고 그만할 때까지']));
 
 for(const k of ['level','duel','sec','work','sets'])$(k+'-'+cfg[k]).checked=true;
 const clock=s=>{s=Math.ceil(s);return s<60?s+'초':Math.floor(s/60)+'분'+(s%60?' '+s%60+'초':'')};
 const HELP={
-  basic:{intro:'벽에 패스하고, 뒤로 돌아 화면을 보고 반응하세요. 신호는 소리 없이 바뀝니다.',place:'벽을 보고 섰을 때 내 뒤 2~3m에, 공이 맞지 않게 눈높이에 가깝게 휴대폰을 세웁니다.',between:'「뒤」는 벽을 보고 섰을 때의 등 뒤입니다. 움직인 뒤에는 다시 벽을 보고 패스합니다.'},
+  basic:{loud:true,intro:'벽에 패스하다가 삑 소리가 나면, 뒤로 돌아 화면을 보고 반응하세요. 신호가 바뀔 때마다 소리가 납니다.',place:'벽을 보고 섰을 때 내 뒤 2~3m에, 공이 맞지 않게 눈높이에 가깝게 휴대폰을 세웁니다.',between:'「뒤」는 벽을 보고 섰을 때의 등 뒤입니다. 움직인 뒤에는 다시 벽을 보고 패스합니다.'},
   timing:{intro:'수비가 발을 뻗는 순간, 그 발 바깥쪽으로 팬텀 드리블해서 지나가세요. 언제 어느 발이 나올지는 무작위입니다.',between:'발이 나오기 전에는 제자리에서 양발 안쪽으로 공을 짧게 번갈아 터치하고, 지나간 뒤에는 가운데로 돌아옵니다.'},
   back:{loud:true,intro:'휴대폰을 등지고 볼터치를 하다가, 삑 소리가 나면 어깨 너머로 화면을 보고 움직이세요. 신호는 2초 동안 나옵니다.',place:'휴대폰을 공이 맞지 않게 내 뒤 2~3m, 눈높이에 가깝게 세웁니다.',between:'소리가 나기 전에는 제자리에서 볼터치를 하고, 움직인 뒤에는 다시 휴대폰을 등지고 섭니다.'},
   speed:{loud:true,intro:'드리블하다가 신호가 나오면 바로 속도를 바꾸세요. 신호마다 소리가 달라서 화면을 계속 보지 않아도 됩니다.',place:'5~10m를 오갈 수 있는 곳에서, 공이 맞지 않게 길 옆에 휴대폰을 세웁니다.',between:'끝까지 가면 돌아서 계속 드리블합니다.'},
@@ -219,8 +221,8 @@ function refresh(){
   const raw={};
   for(const k of ['level','duel','sec','work','sets']){const v=document.querySelector(`[name=${k}]:checked`).value;raw[k]=k==='work'||k==='sets'||k==='sec'?+v:v}
   for(const el of document.querySelectorAll('[data-level]'))el.hidden=el.dataset.level!==raw.level;
-  cfg=cleanConfig(raw);store.set(cfg);
-  $('summary').textContent=`총 ${clock(cfg.sets*cfg.work+(cfg.sets-1)*cfg.rest)}${cfg.sets>1?' (휴식 포함)':''}`;
+  cfg=cleanConfig(raw);store.set(cfg);$('workBox').hidden=!cfg.sets;
+  $('summary').textContent=!cfg.sets?'그만할 때까지 계속 (최대 1시간)':`총 ${clock(cfg.sets*cfg.work+(cfg.sets-1)*cfg.rest)}${cfg.sets>1?' (휴식 포함)':''}`;
   const h=HELP[cfg.level];
   $('intro').textContent=h.intro;$('place').textContent=h.place||'휴대폰을 공이 맞지 않게 2~3m 앞, 눈높이에 가깝게 세웁니다.';$('between').textContent=h.between;$('volume').hidden=!h.loud;
   const rows=cfg.level==='timing'?[['화면 오른쪽 발','오른쪽으로 지나가기: 왼발 안쪽으로 밀고, 오른발 안쪽으로 바로 받기'],['화면 왼쪽 발','왼쪽으로 지나가기: 오른발 안쪽으로 밀고, 왼발 안쪽으로 바로 받기']]
@@ -297,19 +299,19 @@ function tick(){
   if(key===run.drawn)return;run.drawn=key;
   const st=$('stage');
   if(s.kind==='ready'||s.kind==='rest')
-    st.innerHTML=`<div class="wait">${s.kind==='ready'?'곧 시작합니다':'쉬는 시간'}<b>${left}</b>${s.set} / ${cfg.sets} 세트<span>${run.awake===false?'화면 꺼짐 방지를 쓸 수 없어요. 자동 잠금 시간을 늘려 주세요.':'화면을 누르면 일시정지'}</span></div>`;
+    st.innerHTML=`<div class="wait">${s.kind==='ready'?'곧 시작합니다':'쉬는 시간'}<b>${left}</b>${cfg.sets?`${s.set} / ${cfg.sets} 세트`:'연속'}<span>${run.awake===false?'화면 꺼짐 방지를 쓸 수 없어요. 자동 잠금 시간을 늘려 주세요.':'화면을 누르면 일시정지'}</span></div>`;
   else if(s.kind==='duel'||s.kind==='idle'){if(!st.querySelector('.duel'))st.innerHTML=`<div class="face duel" style="background:${DUEL_BG}">${duelSvg(s,t)}</div>`}
   else if(s.kind==='touch')st.innerHTML=`<div class="face" style="background:#10291f">${cueSvg({short:'볼터치',ink:'#6f9b87'})}</div>`;
   else st.innerHTML=`<div class="face" style="background:${s.cue.bg}">${cueSvg(s.cue)}</div>`;
 }
 function pause(){
   if(!run||run.since===null)return;
-  run.base=elapsed();run.since=null;audio?.suspend?.();letSleep();$('left').textContent=`남은 시간 ${clock(Math.max(0,run.tl.total-run.base))}`;$('tap').hidden=true;$('paused').hidden=false;$('resume').focus();
+  run.base=elapsed();run.since=null;audio?.suspend?.();letSleep();$('left').textContent=!cfg.sets?`지금까지 ${clock(Math.max(0,run.base-READY))}`:`남은 시간 ${clock(Math.max(0,run.tl.total-run.base))}`;$('tap').hidden=true;$('paused').hidden=false;$('resume').focus();
 }
 function resume(){run.since=performance.now();audio?.resume?.();$('paused').hidden=true;$('tap').hidden=false;keepAwake();tick()}
 function finish(){
   clearInterval(timer);beep(520,1.1);letSleep();run.since=null;run.done=true;
-  $('doneInfo').textContent=`${cfg.work}초 × ${cfg.sets}세트를 마쳤습니다.${cfg.level==='timing'?` 수비가 발을 ${run.tl.pokes}번 뻗었어요.`:''}`;$('tap').hidden=true;$('done').hidden=false;
+  $('doneInfo').textContent=`${cfg.sets?`${cfg.work}초 × ${cfg.sets}세트를`:'연속 1시간을'} 마쳤습니다.${cfg.level==='timing'?` 수비가 발을 ${run.tl.pokes}번 뻗었어요.`:''}`;$('tap').hidden=true;$('done').hidden=false;
 }
 function home(){
   clearInterval(timer);letSleep();unbook();run=null;$('run').hidden=true;$('setup').hidden=false;
